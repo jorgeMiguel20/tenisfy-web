@@ -117,14 +117,48 @@ const lidos = readSync(fd, buf, 0, 700, 0);
 closeSync(fd);
 const inicio = buf.slice(0, lidos).toString('utf8');
 console.log('--- primeiros 700 caracteres ---\n' + inicio.replace(/pid=[0-9a-f]+/g, 'pid=…') + '\n--- fim do início ---');
-if (!inicio.includes(';') || inicio.trimStart().startsWith('<')) {
-  console.error('O ficheiro NÃO parece CSV com ";" (parece XML ou outro formato). Gera o ficheiro de novo no Daisycon com o formato CSV.');
+const ehXml = inicio.trimStart().startsWith('<');
+if (!ehXml && !inicio.includes(';')) {
+  console.error('Formato desconhecido (nem XML nem CSV com ";").');
   process.exit(2);
 }
+console.log(`Formato detetado: ${ehXml ? 'XML' : 'CSV'}`);
+
+// ---------- leitor de XML em streaming: <product_info><campo><![CDATA[valor]]></campo>...</product_info> ----------
+const desescapar = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+async function* lerXml(stream) {
+  const decoder = new TextDecoder('utf-8');
+  let resto = '';
+  let cabecalhoEnviado = false;
+  const campoRe = /<([a-zA-Z_0-9]+)(?:\/>|>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([^<]*))<\/\1>)/g;
+  const extrair = function* (texto) {
+    let pos;
+    while ((pos = resto.indexOf('</product_info>')) !== -1) {
+      const bloco = resto.slice(0, pos);
+      resto = resto.slice(pos + '</product_info>'.length);
+      const campos = {};
+      campoRe.lastIndex = 0;
+      let m;
+      while ((m = campoRe.exec(bloco)) !== null) {
+        campos[m[1]] = m[2] !== undefined ? m[2] : desescapar(m[3] ?? '');
+      }
+      if (!cabecalhoEnviado) { cabecalhoEnviado = true; xmlNomes = Object.keys(campos); yield xmlNomes; }
+      yield xmlNomes.map((n) => campos[n] ?? '');
+    }
+  };
+  let xmlNomes = [];
+  for await (const pedaco of stream) {
+    resto += decoder.decode(pedaco, { stream: true });
+    yield* extrair();
+  }
+  resto += decoder.decode();
+  yield* extrair();
+}
 const resposta = { body: createReadStream(FICHEIRO) };
+const leitor = ehXml ? lerXml : lerLinhas;
 
 let col = {};
-for await (const f of lerLinhas(resposta.body)) {
+for await (const f of leitor(resposta.body)) {
   if (!cabecalho.length) {
     f.forEach((nome, i) => { cabecalho.push(nome); col[nome] = i; });
     continue;
