@@ -125,6 +125,7 @@ if (!ehXml && !inicio.includes(';')) {
 console.log(`Formato detetado: ${ehXml ? 'XML' : 'CSV'}`);
 
 // ---------- leitor de XML em streaming: <product_info><campo><![CDATA[valor]]></campo>...</product_info> ----------
+let amostrasBrutas = 0;
 const desescapar = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 async function* lerXml(stream) {
   const decoder = new TextDecoder('utf-8');
@@ -136,11 +137,17 @@ async function* lerXml(stream) {
     while ((pos = resto.indexOf('</product_info>')) !== -1) {
       const bloco = resto.slice(0, pos);
       resto = resto.slice(pos + '</product_info>'.length);
+      if (amostrasBrutas < 3 && bloco.includes('T\u00eanis')) {
+        amostrasBrutas++;
+        console.log(`--- BLOCO XML BRUTO ${amostrasBrutas} (texto longo encurtado) ---`);
+        console.log(bloco.replace(/pid=[0-9a-f]+/g, 'pid=\u2026').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (m, t) => '<![CDATA[' + (t.length > 90 ? t.slice(0, 90) + '\u2026' : t) + ']]>').slice(0, 7000));
+        console.log('--- FIM DO BLOCO ---');
+      }
       const campos = {};
       campoRe.lastIndex = 0;
       let m;
       while ((m = campoRe.exec(bloco)) !== null) {
-        campos[m[1]] = m[2] !== undefined ? m[2] : desescapar(m[3] ?? '');
+        if (campos[m[1]] === undefined) campos[m[1]] = m[2] !== undefined ? m[2] : desescapar(m[3] ?? ''); // a primeira ocorrência ganha (evita campos aninhados com o mesmo nome)
       }
       if (!cabecalhoEnviado) { cabecalhoEnviado = true; xmlNomes = Object.keys(campos); yield xmlNomes; }
       yield xmlNomes.map((n) => campos[n] ?? '');
