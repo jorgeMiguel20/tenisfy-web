@@ -92,12 +92,36 @@ const palavrasExcluir = /(sand[aá]lia|chinelo|chinelos|bota|botas|botins|botim|
 let tenisSuspeitos = 0;
 const suspeitosExemplos = [];
 
-const resposta = await fetch(URL_FEED, { redirect: 'follow' });
-if (!resposta.ok) {
-  console.error(`O servidor respondeu ${resposta.status}. Verifica o endereço guardado no segredo.`);
-  process.exit(1);
+// ---------- descarregar para o disco (com repetições) e espreitar o início ----------
+import { execFileSync } from 'node:child_process';
+import { createReadStream, statSync, readFileSync, openSync, readSync, closeSync } from 'node:fs';
+const FICHEIRO = '/tmp/spartoo-feed.dat';
+let descarregado = false;
+for (let tentativa = 1; tentativa <= 5 && !descarregado; tentativa++) {
+  try {
+    execFileSync('curl', ['-sS', '-L', '--compressed', '--retry', '5', '--retry-all-errors', '--retry-delay', '3',
+      '--connect-timeout', '30', '--max-time', '900', '-D', '/tmp/spartoo-headers.txt', '-o', FICHEIRO, URL_FEED], { stdio: ['ignore', 'inherit', 'inherit'] });
+    descarregado = true;
+  } catch (e) {
+    console.log(`Tentativa ${tentativa} falhou (código ${e.status}).`);
+    try { console.log(`  já recebidos: ${statSync(FICHEIRO).size} bytes`); } catch {}
+  }
 }
-console.log(`Ficheiro recebido (tipo: ${resposta.headers.get('content-type') || '?'}, tamanho: ${resposta.headers.get('content-length') || 'desconhecido'} bytes)`);
+if (!descarregado) { console.error('Não consegui descarregar o ficheiro completo.'); process.exit(1); }
+const tamanho = statSync(FICHEIRO).size;
+console.log(`Ficheiro descarregado: ${tamanho} bytes`);
+try { console.log('Cabeçalhos da resposta:\n' + readFileSync('/tmp/spartoo-headers.txt', 'utf8').split('\n').filter((l) => /^(HTTP|content-type|content-encoding|content-length|content-disposition)/i.test(l)).join('\n')); } catch {}
+const fd = openSync(FICHEIRO, 'r');
+const buf = Buffer.alloc(700);
+const lidos = readSync(fd, buf, 0, 700, 0);
+closeSync(fd);
+const inicio = buf.slice(0, lidos).toString('utf8');
+console.log('--- primeiros 700 caracteres ---\n' + inicio.replace(/pid=[0-9a-f]+/g, 'pid=…') + '\n--- fim do início ---');
+if (!inicio.includes(';') || inicio.trimStart().startsWith('<')) {
+  console.error('O ficheiro NÃO parece CSV com ";" (parece XML ou outro formato). Gera o ficheiro de novo no Daisycon com o formato CSV.');
+  process.exit(2);
+}
+const resposta = { body: createReadStream(FICHEIRO) };
 
 let col = {};
 for await (const f of lerLinhas(resposta.body)) {
