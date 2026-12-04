@@ -155,14 +155,14 @@ export function normSize(s) {
 const COLOR_FIX = [
   [/^cinza\b/i, 'Cinzento'], [/^marrom\b/i, 'Castanho'], [/^creme\b/i, 'Bege'], [/^prateado\b/i, 'Cinzento'],
   [/^dourado\b/i, 'Amarelo'], [/^rosa\b/i, 'Rosa'], [/^bord[ôo]\b/i, 'Vermelho'], [/^ros[ée]\b/i, 'Rosa'],
-  [/^marinho\b/i, 'Azul marinho'], [/^natural\b/i, 'Bege'], [/^off.?white\b/i, 'Branco'], [/^(multi|vários|varios)/i, 'Multicolor'],
+  [/^marinho\b/i, 'Azul marinho'], [/^natural\b/i, 'Bege'], [/^off.?white\b/i, 'Branco'], [/^(multi|vários|varios|colorid)\w*/i, 'Multicolor'],
   [/^(laranjado)\b/i, 'Laranja'], [/^(violeta|lil[aá]s)\b/i, 'Roxo'], [/^(azul-marinho)\b/i, 'Azul marinho'],
 ]
 const BASE_COLORS = ['Preto', 'Branco', 'Cinzento', 'Azul', 'Vermelho', 'Verde', 'Amarelo', 'Laranja', 'Rosa', 'Roxo', 'Castanho', 'Bege', 'Multicolor']
 export function parseColor(raw) {
   // "Azul, De couro" -> "Azul" (o resto é material)
-  let c = String(raw || '').split(',')[0].trim()
-  if (/^(de|em|com)\s/i.test(c)) c = '' // "De couro" é material, não cor
+  // "Azul, De couro" -> "Azul"; "De couro, Marrom" -> "Marrom" (o que começa por de/em/com é material)
+  const c = String(raw || '').split(',').map((x) => x.trim()).find((x) => x && !/^(de|em|com)\s/i.test(x)) || ''
   if (!c) return { color: null, base: [] }
   let color = null
   for (const [re, pt] of COLOR_FIX) if (re.test(c)) { color = c.replace(re, pt); break }
@@ -189,9 +189,9 @@ function fixCaps(m) {
 // do modelo, cor, "(tamanho)" e características. O código fica como
 // article_code; do nome tiram-se o tipo e a cor.
 const LEAD_NOISE = /^(chaussures?|baskets?|sneakers?|sapatilhas?|t[ée]nis|tênis|sapatos?|zapatillas?)$/i
-const COLOR_WORDS = /^(branc\w*|pret\w*|azul|azuis|marinho|navy|marrom|marrons|castanh\w*|bege\w*|cinz\w*|verd\w*|vermelh\w*|rosa\w*|amarel\w*|laranja\w*|roxo\w*|dourad\w*|prat\w*|quebrado\w*|multicolor\w*|multicor\w*|natural|off|white|black|grey|gray|blue|green|red|brown|beige|pink|cream|creme|bord[oô]|burgundy|oliva|khaki|caqui|nude|taupe|camel|ouro|sand|stone|ivory|marfim|\/|-|&|e|y|com|de|em)$/i
+const COLOR_WORDS = /^(branc\w*|pret\w*|azul|azuis|marinho|navy|marrom|marrons|castanh\w*|bege\w*|cinz\w*|verd\w*|vermelh\w*|rosa\w*|amarel\w*|laranja\w*|roxo\w*|dourad\w*|prat\w*|escur\w*|clar\w*|intens\w*|quebrado\w*|colorid\w*|multicolor\w*|multicor\w*|natural|off|white|black|grey|gray|blue|green|red|brown|beige|pink|cream|creme|bord[oô]|burgundy|oliva|khaki|caqui|nude|taupe|camel|ouro|sand|stone|ivory|marfim|\/|-|&|e|y|com|de|em)$/i
 const TYPE_WORDS = /^(t[eê]nis|sapatilhas?|sneakers?|trainers?)$/i
-const GENDER_CUT = /^.*?(?:unisex|para (?:homem|mulher|menino|menina|meninos|meninas|crian[çc]as?|beb[êe]s?))\.\s+(.*)$/i
+const GENDER_CUT = /^.*?(?:unisex|para [^.()]{2,40})\.\s+(.*)$/i
 const titleCaseIfAllLower = (s) => (s === s.toLowerCase() ? s.replace(/(^|[\s-])(\p{L})/gu, (m, x, y) => x + y.toUpperCase()) : s)
 function titleParts(title) {
   let t = String(title || '').replace(/\s+/g, ' ').trim()
@@ -205,18 +205,29 @@ function titleParts(title) {
   return { code, rest: words.join(' ') }
 }
 export const articleCode = (title) => titleParts(title).code || null
+// Cor a partir do título quando o campo "color_primary" não a tem ("... Sapatilhas castanhas Vigo (41)")
+const COLOR_ONLY = /^(branc\w*|pret\w*|azul|azuis|marinho|navy|marrom|marrons|castanh\w*|bege\w*|cinz\w*|verd\w*|vermelh\w*|rosa\w*|amarel\w*|laranja\w*|roxo\w*|dourad\w*|prat\w*|natural|bord[oô]|creme|oliva|caqui)$/i
+export function colorOf(p) {
+  const direct = parseColor(p.color_primary)
+  if (direct.color) return direct
+  const w = titleParts(p.title).rest.split(' ').find((x) => COLOR_ONLY.test(x))
+  return w ? parseColor(w.replace(/(a|as|os)$/i, 'o')) : direct
+}
 export function modelName(model, title, brandName, colorRaw) {
   const { code, rest } = titleParts(title)
   const colorWords = new Set(String(colorRaw || '').toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2))
   const brandWords = new Set(String(brandName || '').toLowerCase().split(/[^\p{L}]+/u).filter(Boolean))
-  const words = rest.split(' ').filter(Boolean)
-  // tipo no início: "Tênis", "Sapatilhas de couro", "Tênis de Couro"
-  while (words.length && TYPE_WORDS.test(words[0])) words.shift()
-  if (words.length > 1 && /^(de|em|com)$/i.test(words[0])) words.shift()
-  if (words.length && /^(couro|pele|camur[çc]a|tecido|lona|nobuck|malha)$/i.test(words[0])) words.shift()
-  // cor e tipo no fim
-  while (words.length && (COLOR_WORDS.test(words[words.length - 1]) || colorWords.has(words[words.length - 1].toLowerCase().replace(/[^\p{L}]/gu, '')) || TYPE_WORDS.test(words[words.length - 1]) || brandWords.has(words[words.length - 1].toLowerCase()))) words.pop()
-  let n = words.join(' ').replace(/^[-–\s]+|[-–\s]+$/g, '')
+  // tira o tipo ("Tênis", "Sapatilhas") em qualquer sítio e o material ("de couro", "em pele", "com painéis de camurça")
+  const cleaned = rest.replace(/\b(?:com\s+pain[ée]is\s+)?(?:de|em|com)\s+(?:couro|pele|camur[çc]a|tecido|lona|malha|nobuck|borracha)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+  const words = cleaned.split(' ').filter((w) => w && !TYPE_WORDS.test(w))
+  const isConn = (w) => /^(de|do|da|em|com|e|y|para|couro|pele|camur[çc]a|\/|-|&)$/i.test(w)
+  const isColor = (w) => COLOR_WORDS.test(w) || colorWords.has(w.toLowerCase().replace(/[^\p{L}]/gu, ''))
+  // conectores e cores no início (só se sobrar mais alguma coisa) e no fim
+  while (words.length > 1 && (isConn(words[0]) || isColor(words[0]))) words.shift()
+  while (words.length && (isConn(words[words.length - 1]) || isColor(words[words.length - 1]) || brandWords.has(words[words.length - 1].toLowerCase()))) words.pop()
+  // palavras repetidas seguidas ("Steven Steven")
+  const dedup = words.filter((w, i) => i === 0 || w.toLowerCase() !== words[i - 1].toLowerCase())
+  let n = dedup.join(' ').replace(/^[-–\s]+|[-–\s]+$/g, '')
   if (n.length < 2) n = code || ''
   const parts = n.split(' ').filter(Boolean)
   while (parts.length > 1 && LEAD_NOISE.test(parts[0])) parts.shift()
@@ -423,7 +434,7 @@ async function main() {
         const sample = toCreateAll.slice(0, 12)
         for (const c of sample) {
           const p = c.g.first
-          const { color, base } = parseColor(p.color_primary)
+          const { color, base } = colorOf(p)
           console.log(`AMOSTRA | ${brandLabel(p.brand)} | ${modelName(p.model, p.title, p.brand, p.color_primary)} | ${color} (${base.join(',')}) | ${c.gender} | ${c.g.rows.length} tamanhos | ${c.photos.length} fotos | ${c.g.rows[0].url}`)
         }
         console.log(JSON.stringify({ ...report, created_slugs: undefined }, null, 1))
@@ -470,7 +481,7 @@ async function main() {
         if (own && !own.is_active) {
           const p = g.first
           const model = modelName(p.model, p.title, p.brand, p.color_primary)
-          const { color, base } = parseColor(p.color_primary)
+          const { color, base } = colorOf(p)
           if (model !== own.model_name || (color || null) !== (own.color || null)) hiddenFixes.push({ own, p, model, color, base, gender: c.gender })
         }
         if (!productId) {
@@ -545,7 +556,7 @@ async function main() {
         const p = c.g.first
         const brand = brandBySlug.get(brandOf(p.brand))
         const model = modelName(p.model, p.title, p.brand, p.color_primary)
-        const { color, base } = parseColor(p.color_primary)
+        const { color, base } = colorOf(p)
         const slugBase = slugify(`${brand?.name ?? p.brand} ${model} ${color || ''} ${c.gender === 'crianca' ? 'crianca' : ''}`).slice(0, 80).replace(/-+$/, '')
         return { c, p, brand, model, color, base, slugBase }
       }).filter((x) => x.brand)
