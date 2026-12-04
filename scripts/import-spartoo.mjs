@@ -160,6 +160,7 @@ export function normSize(s) {
 const COLOR_FIX = [
   [/^cinza\b/i, 'Cinzento'], [/^marrom\b/i, 'Castanho'], [/^creme\b/i, 'Bege'], [/^prateado\b/i, 'Cinzento'],
   [/^dourado\b/i, 'Amarelo'], [/^rosa\b/i, 'Rosa'], [/^bord[ôo]\b/i, 'Vermelho'], [/^ros[ée]\b/i, 'Rosa'],
+  [/^marinho\b/i, 'Azul marinho'],
 ]
 const BASE_COLORS = ['Preto', 'Branco', 'Cinzento', 'Azul', 'Vermelho', 'Verde', 'Amarelo', 'Laranja', 'Rosa', 'Roxo', 'Castanho', 'Bege', 'Multicolor']
 export function parseColor(raw) {
@@ -185,15 +186,25 @@ function fixCaps(m) {
 // Nome do modelo, sem a marca: o ficheiro traz o campo "model" ("Campus 00s",
 // "CHUCK TAYLOR ALL STAR CORE HI"); se vier vazio, tira-se do título
 // ("Sapatilhas adidas Campus 00s").
+const LEAD_NOISE = /^(chaussures?|baskets?|sneakers?|sapatilhas?|t[ée]nis|tênis|sapatos?)$/i
+const titleCaseIfAllLower = (s) => (s === s.toLowerCase() ? s.replace(/(^|[\s-])(\p{L})/gu, (m, x, y) => x + y.toUpperCase()) : s)
 export function modelName(model, title, brandName) {
   const brandWords = String(brandName || '').split(/\s+/).filter((w) => w.length > 1).map((w) => w.toLowerCase())
-  let n = String(model || '').replace(/\s+/g, ' ').trim()
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim()
+  let n = clean(model)
+  if (n.length < 2) n = '' // o ficheiro às vezes traz "-"
   if (!n) {
-    n = String(title || '').replace(/\s+/g, ' ').trim()
+    n = clean(title)
       .replace(/^(sapatilhas?|ténis|tenis|tênis|sapatos?)( de (cano[- ](alto|baixo|médio|medio)|corrida|running|desporto|treino|basquetebol|futebol|padel))?\s+/i, '')
-    n = n.split(' ').filter((w) => !brandWords.includes(w.toLowerCase())).join(' ').trim() || String(title || '').trim()
+    n = n.split(' ').filter((w) => !brandWords.includes(w.toLowerCase())).join(' ').trim() || clean(title)
   }
-  n = fixCaps(shoutingToTitle(n)).replace(/\s+/g, ' ').trim()
+  // restos de francês no início ("Chaussures CLA415", "Baskets D2E06")
+  const words = n.split(' ').filter(Boolean)
+  while (words.length > 1 && LEAD_NOISE.test(words[0])) words.shift()
+  n = words.join(' ')
+  // tudo em maiúsculas ("CHUCK TAYLOR ALL STAR"): passa a Título, mas deixa como estão as palavras com números (JQ5199, D2E06)
+  if (n === n.toUpperCase() && /[A-ZÀ-Ý]{3,}/.test(n)) n = n.split(' ').map((w) => (/\d/.test(w) ? w : w.toLowerCase().replace(/(^|-)(\p{L})/gu, (m, x, y) => x + y.toUpperCase()))).join(' ')
+  n = fixCaps(titleCaseIfAllLower(n)).trim()
   return n ? n.charAt(0).toUpperCase() + n.slice(1) : 'Sapatilhas'
 }
 
@@ -332,7 +343,7 @@ async function main() {
     mode: MODE, limit: LIMIT, activateNew: ACTIVATE_NEW, shopCategories: [...SHOP_CATEGORIES],
     rows: 0, inScopeRows: 0, skippedName: 0, skippedWrongSite: 0, skippedSize: 0, skippedPrice: 0, skippedNoPhoto: 0, skippedOutOfStock: 0,
     groups: 0, created: 0, createdOffers: 0, updatedOffers: 0, priceChanges: 0, markedOutOfStock: 0,
-    matchedExisting: 0, matchedOwn: 0, offersOnExisting: 0, photosDone: 0, photosFailed: 0, activated: 0, deactivated: 0,
+    matchedExisting: 0, matchedOwn: 0, offersOnExisting: 0, photosDone: 0, photosFailed: 0, namesFixed: 0, activated: 0, deactivated: 0,
     photoErrors: [], newBrands: [], categories: {}, genders: {}, brands: {}, matchedBySource: {}, colors: {}, materials: {},
     shipping: {}, expensive: [], badSizes: {}, created_slugs: [], errors: [],
   }
@@ -408,7 +419,7 @@ async function main() {
       const allEans = [...new Set([...groups.values()].flatMap((g) => g.rows.map((r) => r.ean).filter(Boolean)))]
       const gtinRows = await sbIn('product_gtins', 'ean', allEans, 'ean,product_id', 200)
       const productByEan = new Map(gtinRows.map((r) => [r.ean, r.product_id]))
-      const ownProducts = await sbAll(`products?source=eq.${SOURCE}&select=id,slug,source_ref,material`)
+      const ownProducts = await sbAll(`products?source=eq.${SOURCE}&select=id,slug,source_ref,material,is_active,model_name,color,brand_id`)
       const ownByRef = new Map(ownProducts.map((p) => [p.source_ref, p]))
       const matchedIds = [...new Set(gtinRows.map((r) => r.product_id))]
       const matchedProducts = await sbIn('products', 'id', matchedIds, 'id,source,is_active', 100)
@@ -418,12 +429,21 @@ async function main() {
       console.log(`Parjusto: ${gtinRows.length} códigos de barras já conhecidos, ${ownProducts.length} ténis da Spartoo, ${storeOffers.length} ofertas da loja`)
 
       const toCreate = []
+      const hiddenFixes = []
       const offerUpserts = []
       const gtinUpserts = []
       const seenOfferKeys = new Set()
       for (const c of toCreateAll) {
         const g = c.g
-        let productId = ownByRef.get(g.id)?.id
+        const own = ownByRef.get(g.id)
+        let productId = own?.id
+        // ténis da Spartoo ainda ESCONDIDOS: corrige o nome e a cor se as regras mudaram
+        if (own && !own.is_active) {
+          const p = g.first
+          const model = modelName(p.model, p.title, p.brand)
+          const { color, base } = parseColor(p.color_primary)
+          if (model !== own.model_name || (color || null) !== (own.color || null)) hiddenFixes.push({ own, p, model, color, base, gender: c.gender })
+        }
         if (!productId) {
           const votes = new Map()
           for (const r of g.rows) if (r.ean && productByEan.has(r.ean)) votes.set(productByEan.get(r.ean), (votes.get(productByEan.get(r.ean)) || 0) + 1)
@@ -461,6 +481,21 @@ async function main() {
         for (let i = 0; createList.length < LIMIT && lists.some((l) => i < l.length); i++) {
           for (const l of lists) if (i < l.length && createList.length < LIMIT) createList.push(l[i])
         }
+      }
+
+      // 4b) Corrigir nomes dos ténis escondidos (o endereço também muda; ainda não está no site)
+      for (const f of hiddenFixes) {
+        const brand = brandBySlug.get(brandOf(f.p.brand))
+        if (!brand) continue
+        const base = slugify(`${brand.name} ${f.model} ${f.color || ''} ${f.gender === 'crianca' ? 'crianca' : ''}`).slice(0, 80).replace(/-+$/, '')
+        let slug = base
+        for (let n = 2; ; n++) {
+          const clash = await sb(`products?slug=eq.${encodeURIComponent(slug)}&select=id`)
+          if (!clash.length || clash[0].id === f.own.id) break
+          slug = base + '-' + n
+        }
+        await sb(`products?id=eq.${f.own.id}`, { method: 'PATCH', body: { model_name: f.model, slug, color: f.color, base_colors: f.base, updated_at: now }, prefer: 'return=minimal' })
+        report.namesFixed++
       }
 
       // 5) Marcas novas
