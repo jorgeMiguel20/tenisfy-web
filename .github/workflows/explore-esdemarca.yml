@@ -1,0 +1,16 @@
+name: Analisar Esdemarca (só leitura)
+on:
+  workflow_dispatch:
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Analisar ficheiro da Esdemarca
+        env:
+          ESDEMARCA_FEED_URL: ${{ secrets.ESDEMARCA_FEED_URL }}
+        run: node scripts/explore-esdemarca.mjs
