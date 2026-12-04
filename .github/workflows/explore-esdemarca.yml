@@ -11,6 +11,12 @@ jobs:
         with:
           node-version: 20
       - name: Analisar ficheiro da Esdemarca
+        shell: bash
         env:
           ESDEMARCA_FEED_URL: ${{ secrets.ESDEMARCA_FEED_URL }}
-        run: node scripts/explore-esdemarca.mjs
+        run: |
+          echo '## Análise da Esdemarca (só leitura)' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          node scripts/explore-esdemarca.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
