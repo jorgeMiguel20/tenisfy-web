@@ -37,6 +37,14 @@ export default function RootLayout({
       lang="pt-PT"
       className={`${publicSans.variable} antialiased`}
     >
+      {/* Verificação do site numa rede de afiliados: a etiqueta pede o
+          atributo "value" (não "content"), por isso fica aqui à mão. */}
+      <head>
+        <meta
+          name="impact-site-verification"
+          {...({ value: "5e6176d6-51df-4236-945f-2587cf234891" } as Record<string, string>)}
+        />
+      </head>
       {/* Sem "sticky footer" (min-h-full + flex-1): esse padrão obriga a
           página a ter sempre pelo menos a altura do ecrã, empurrando o
           rodapé para baixo e deixando um espaço em branco grande sempre
