@@ -82,7 +82,16 @@ jobs:
           LIMIT: ${{ inputs.limit || '50' }}
           ACTIVATE_NEW: ${{ inputs.activate_new }}
           SHOP_CATEGORIES: ${{ inputs.shop_categories || 'Sapatos' }}
-        run: node /tmp/imp/import-esdemarca.mjs
+        shell: bash
+        run: |
+          # o registo completo também vai para o resumo da execução (o visor de registos do GitHub falha com esta loja)
+          set -o pipefail
+          echo '## Importar Esdemarca' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node /tmp/imp/import-esdemarca.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       # Pesquisa por foto: o mesmo modelo que o site usa no browser. Pára ao
       # fim do tempo indicado e continua na vez seguinte com os que faltarem.
       - name: Preparar a pesquisa por foto
