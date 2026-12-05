@@ -22,7 +22,22 @@ if (!url || !key) { console.error('Falta NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SE
 const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 
 const t0 = Date.now()
-const { products, error } = await getProductsWithPrice({ lean: true })
+// A leitura pode falhar de vez em quando com "statement timeout" (a base de
+// dados estava ocupada naquele momento). Tenta até 4 vezes, esperando cada vez
+// mais, antes de desistir - nada é gravado enquanto a leitura não acabar bem.
+let products = []
+let error = null
+for (let attempt = 1; attempt <= 4; attempt++) {
+  try {
+    ;({ products, error } = await getProductsWithPrice({ lean: true }))
+  } catch (e) {
+    products = []
+    error = String(e?.message || e)
+  }
+  if (!error) break
+  console.log(`Leitura ${attempt}/4 falhou: ${error}`)
+  if (attempt < 4) await new Promise((r) => setTimeout(r, 30_000 * attempt))
+}
 if (error) { console.error('Erro ao ler o catálogo: ' + error); process.exit(1) }
 console.log(`Ténis lidos: ${products.length} (${Math.round((Date.now() - t0) / 1000)} s)`)
 

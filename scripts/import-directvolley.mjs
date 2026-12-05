@@ -294,13 +294,24 @@ const COLUMNS = [
 async function openFeed() {
   const cols = encodeURIComponent(COLUMNS.join(','))
   const url = `https://productdata.awin.com/datafeed/download/apikey/${AWIN_KEY}/fid/${FEED_ID}/format/csv/language/pt/delimiter/%2C/compression/gzip/columns/${cols}/`
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const res = await fetch(url)
-    if (res.ok) return res
-    console.log(`Tentativa ${attempt}: HTTP ${res.status}`)
-    await sleep(30_000)
+  // A Awin recusa de vez em quando (HTTP 403/429/5xx) e costuma passar passado
+  // um pouco. Tenta até 5 vezes, esperando cada vez mais (30 s, 2, 5 e 10 min),
+  // e regista a resposta da Awin (sem a chave) para se perceber o motivo.
+  const waits = [30_000, 120_000, 300_000, 600_000]
+  let lastReason = ''
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      const res = await fetch(url)
+      if (res.ok) return res
+      const body = (await res.text().catch(() => '')).replace(AWIN_KEY, '***').replace(/\s+/g, ' ').slice(0, 300)
+      lastReason = `HTTP ${res.status}${body ? ' - ' + body : ''}`
+    } catch (e) {
+      lastReason = `erro de rede: ${String(e?.message || e).replace(AWIN_KEY, '***')}`
+    }
+    console.log(`Tentativa ${attempt}/5: ${lastReason}`)
+    if (attempt < 5) await sleep(waits[attempt - 1])
   }
-  throw new Error('Não consegui descarregar o ficheiro da Awin')
+  throw new Error(`Não consegui descarregar o ficheiro da Awin (${lastReason})`)
 }
 
 // ------------------------------------------------------------------ Revisão
