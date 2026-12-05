@@ -1,0 +1,47 @@
+# .github/workflows/hide-store-offers.yml
+#
+# Esconde do site as ofertas de uma loja (ex.: quando o programa de afiliados
+# fecha e deixamos de ter preços e stock atualizados). Só corre à mão, em
+# "Run workflow" no separador Actions. Por omissão só CONTA (não altera nada);
+# para aplicar, ligar "apply". Ver scripts/hide-store-offers.mjs.
+# Criado a 2026-12-05 para a Direct-Volley PT (programa Awin fechado a 30/11/2026).
+# As chaves vêm dos "secrets" do repositório - nunca ficam escritas aqui.
+name: Esconder ofertas de uma loja
+
+on:
+  workflow_dispatch:
+    inputs:
+      store_slug:
+        description: 'loja (slug), ex.: direct-volley'
+        required: true
+        default: direct-volley
+      apply:
+        description: 'aplicar? (desligado = só conta, não altera nada)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  esconder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUPABASE_URL: https://byuxqagyeideqeurplho.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      STORE_SLUG: ${{ inputs.store_slug }}
+      APPLY: ${{ inputs.apply }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Esconder ofertas
+        shell: bash
+        run: |
+          set -o pipefail
+          echo '## Esconder ofertas de uma loja' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/hide-store-offers.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
