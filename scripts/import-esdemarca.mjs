@@ -51,7 +51,10 @@ const FEED_FILE = '/tmp/esdemarca-feed.dat'
 // Link de afiliado do Daisycon (campanha Esdemarca 22083, site Parjusto);
 // {url} é o endereço da loja, que o site codifica. (Confirmar que abre o
 // produto certo antes de ligar.)
-const AFFILIATE_TEMPLATE = 'https://partners.esdemarca.com/c/?si=22083&li=1940139&wi=452914&ws=&dl={url}'
+// {path} é o endereço do produto SEM "https://www.esdemarca.com/" (testado: com o
+// endereço completo a ligação falha, a loja junta o seu próprio endereço antes).
+const AFFILIATE_TEMPLATE = 'https://partners.esdemarca.com/c/?si=22083&li=1940139&wi=452914&ws=&dl={path}'
+const SHIPPING_TEXT = '5,99€ de portes'
 const SHIPPING_FEE = 5.99
 // ficheiro sem estes valores mínimos está incompleto: não se marcam esgotados
 const MIN_ROWS_FOR_SOLDOUT = 50000
@@ -447,6 +450,9 @@ async function main() {
         store = (await sb('stores', { method: 'POST', body: { slug: STORE_SLUG, name: 'Esdemarca', base_url: 'https://www.esdemarca.com', shipping_base_fee: SHIPPING_FEE }, prefer: 'return=representation' }))[0]
         console.log('Loja Esdemarca criada (portes 5,99 €)')
       }
+      // Texto dos portes que o site mostra por baixo do nome da loja.
+      await sb(`stores?id=eq.${store.id}`, { method: 'PATCH', body: { shipping_info: SHIPPING_TEXT }, prefer: 'return=minimal' })
+      console.log(`Texto dos portes da Esdemarca: ${SHIPPING_TEXT}`)
       if (process.env.AFFILIATE_LINKS === 'on' || process.env.AFFILIATE_LINKS === 'off') {
         const template = process.env.AFFILIATE_LINKS === 'on' ? AFFILIATE_TEMPLATE : null
         await sb(`stores?id=eq.${store.id}`, { method: 'PATCH', body: { affiliate_url_template: template }, prefer: 'return=minimal' })

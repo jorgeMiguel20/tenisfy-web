@@ -61,6 +61,7 @@ const FEED_FILE = '/tmp/spartoo-feed.dat'
 // Link de afiliado do Daisycon (campanha Spartoo PT 19559, site Parjusto);
 // {url} é o endereço da loja, que o site codifica.
 const AFFILIATE_TEMPLATE = 'https://glp8.net/c/?si=19559&li=1839257&wi=452914&ws=&dl={url}'
+const SHIPPING_TEXT = 'Portes variáveis, ver na Spartoo'
 // ficheiro sem estes valores mínimos está incompleto: não se marcam esgotados
 const MIN_ROWS_FOR_SOLDOUT = 150000
 
@@ -412,6 +413,10 @@ async function main() {
         store = (await sb('stores', { method: 'POST', body: { slug: STORE_SLUG, name: 'Spartoo', base_url: 'https://www.spartoo.pt' }, prefer: 'return=representation' }))[0]
         console.log('Loja Spartoo criada (sem portes definidos: confirmar com o Jorge)')
       }
+      // Texto dos portes que o site mostra por baixo do nome da loja (os portes
+      // da Spartoo variam de ténis para ténis: aprovado pelo Jorge em 2026-12-04).
+      await sb(`stores?id=eq.${store.id}`, { method: 'PATCH', body: { shipping_info: SHIPPING_TEXT }, prefer: 'return=minimal' })
+      console.log(`Texto dos portes da Spartoo: ${SHIPPING_TEXT}`)
       if (process.env.AFFILIATE_LINKS === 'on' || process.env.AFFILIATE_LINKS === 'off') {
         const template = process.env.AFFILIATE_LINKS === 'on' ? AFFILIATE_TEMPLATE : null
         await sb(`stores?id=eq.${store.id}`, { method: 'PATCH', body: { affiliate_url_template: template }, prefer: 'return=minimal' })
