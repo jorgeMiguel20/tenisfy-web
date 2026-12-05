@@ -1,9 +1,10 @@
 # .github/workflows/import-spartoo.yml
 #
 # Importação dos ténis da Spartoo PT (ficheiro de produtos do Daisycon,
-# campanha 19559, endereço no "secret" SPARTOO_FEED_URL). Por agora só corre
-# à mão em "Run workflow" no separador Actions do GitHub (ainda sem horário
-# automático: só depois de o Jorge aprovar a folha de teste). As chaves vêm
+# campanha 19559, endereço no "secret" SPARTOO_FEED_URL). Corre sozinho todos os
+# dias às 00:43 (hora UTC), no modo "full", com os ténis novos a ficarem
+# visíveis (aprovado pelo Jorge em 2026-12-05). Também se pode correr à mão em
+# "Run workflow" no separador Actions do GitHub. As chaves vêm
 # dos "secrets" do repositório - nunca ficam escritas aqui.
 #
 # Modos:
@@ -22,6 +23,8 @@
 name: Importar Spartoo
 
 on:
+  schedule:
+    - cron: '43 0 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -53,10 +56,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      RUN_MODE: ${{ inputs.mode }}
-      # Links de afiliado da Spartoo (Daisycon): vazio = não mexe. Só se
-      # liga ("on") depois de o Jorge aprovar (ver scripts/import-spartoo.mjs).
-      AFFILIATE_LINKS: ''
+      RUN_MODE: ${{ inputs.mode || 'full' }}
+      # Links de afiliado da Spartoo (Daisycon): "on" liga, "off" desliga,
+      # vazio não mexe (ver scripts/import-spartoo.mjs). Ligados em 2026-12-05,
+      # com o aviso de afiliados já no site.
+      AFFILIATE_LINKS: 'on'
       SUPABASE_URL: https://byuxqagyeideqeurplho.supabase.co
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       SPARTOO_FEED_URL: ${{ secrets.SPARTOO_FEED_URL }}
@@ -80,9 +84,18 @@ jobs:
         env:
           MODE: ${{ env.RUN_MODE }}
           LIMIT: ${{ inputs.limit || '50' }}
-          ACTIVATE_NEW: ${{ inputs.activate_new }}
+          ACTIVATE_NEW: ${{ github.event_name == 'schedule' || inputs.activate_new }}
           SHOP_CATEGORIES: ${{ inputs.shop_categories || 'Tênis' }}
-        run: node /tmp/imp/import-spartoo.mjs
+        shell: bash
+        run: |
+          # o registo completo também vai para o resumo da execução (o visor de registos do GitHub falha com ficheiros grandes)
+          set -o pipefail
+          echo '## Importar Spartoo' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node /tmp/imp/import-spartoo.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       # Pesquisa por foto: o mesmo modelo que o site usa no browser. Pára ao
       # fim do tempo indicado e continua na vez seguinte com os que faltarem.
       - name: Preparar a pesquisa por foto

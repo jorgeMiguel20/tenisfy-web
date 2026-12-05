@@ -1,9 +1,10 @@
 # .github/workflows/import-esdemarca.yml
 #
 # Importação dos ténis da Esdemarca PT (ficheiro de produtos do Daisycon,
-# campanha 22083, ficheiro "Fashion" para Portugal, endereço no "secret" ESDEMARCA_FEED_URL). Por agora só corre
-# à mão em "Run workflow" no separador Actions do GitHub (ainda sem horário
-# automático: só depois de o Jorge aprovar a folha de teste). As chaves vêm
+# campanha 22083, ficheiro "Fashion" para Portugal, endereço no "secret" ESDEMARCA_FEED_URL). Corre sozinho todos os
+# dias às 02:13 (hora UTC), no modo "full", com os ténis novos a ficarem
+# visíveis (aprovado pelo Jorge em 2026-12-05). Também se pode correr à mão em
+# "Run workflow" no separador Actions do GitHub. As chaves vêm
 # dos "secrets" do repositório - nunca ficam escritas aqui.
 #
 # Modos:
@@ -22,6 +23,8 @@
 name: Importar Esdemarca
 
 on:
+  schedule:
+    - cron: '13 2 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -53,10 +56,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      RUN_MODE: ${{ inputs.mode }}
-      # Links de afiliado da Esdemarca (Daisycon): vazio = não mexe. Só se
-      # liga ("on") depois de o Jorge aprovar (ver scripts/import-esdemarca.mjs).
-      AFFILIATE_LINKS: ''
+      RUN_MODE: ${{ inputs.mode || 'full' }}
+      # Links de afiliado da Esdemarca (Daisycon): "on" liga, "off" desliga,
+      # vazio não mexe (ver scripts/import-esdemarca.mjs). Ligados em 2026-12-05,
+      # com o aviso de afiliados já no site.
+      AFFILIATE_LINKS: 'on'
       SUPABASE_URL: https://byuxqagyeideqeurplho.supabase.co
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ESDEMARCA_FEED_URL: ${{ secrets.ESDEMARCA_FEED_URL }}
@@ -80,7 +84,7 @@ jobs:
         env:
           MODE: ${{ env.RUN_MODE }}
           LIMIT: ${{ inputs.limit || '50' }}
-          ACTIVATE_NEW: ${{ inputs.activate_new }}
+          ACTIVATE_NEW: ${{ github.event_name == 'schedule' || inputs.activate_new }}
           SHOP_CATEGORIES: ${{ inputs.shop_categories || 'Sapatos' }}
         shell: bash
         run: |
