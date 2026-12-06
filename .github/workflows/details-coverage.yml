@@ -1,0 +1,34 @@
+# .github/workflows/details-coverage.yml
+#
+# Só leitura: conta, por loja de origem, quantos ténis visíveis têm material,
+# sola, fecho, ajuste, código do artigo, peso e drop. Não altera nada no site
+# nem na base de dados. Corre à mão em "Run workflow" no separador Actions; o
+# resultado aparece no resumo da execução.
+# As chaves vêm dos "secrets" do repositório - nunca ficam escritas aqui.
+name: Cobertura dos detalhes (só leitura)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  contar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://byuxqagyeideqeurplho.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Contar os detalhes
+        shell: bash
+        run: |
+          set -o pipefail
+          echo '## Cobertura dos detalhes' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/details-coverage.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
