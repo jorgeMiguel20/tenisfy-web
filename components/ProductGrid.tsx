@@ -591,10 +591,12 @@ export default function ProductGrid({
     let cancelled = false
     async function load(attempt: number) {
       try {
-        // A lista vem em pacotes (moreUrl/1, moreUrl/2, ... moreUrl/6); os
+        // A lista vem em pacotes (moreUrl/1, moreUrl/2, ... moreUrl/10); os
         // pacotes para lá do fim do catálogo vêm vazios, o que é normal.
+        // 10 pacotes de 3 500 = até 35 000 ténis (tem de ser igual a
+        // CATALOG_GRID_MAX_PARTS em lib/catalogGridList.ts).
         const parts = await Promise.all(
-          [1, 2, 3, 4, 5, 6].map(async (n) => {
+          Array.from({ length: 10 }, (_, i) => i + 1).map(async (n) => {
             const res = await fetch(`${moreUrl}/${n}`)
             if (!res.ok) throw new Error(`HTTP ${res.status} (pacote ${n})`)
             const part = (await res.json()) as ProductWithPrice[]
