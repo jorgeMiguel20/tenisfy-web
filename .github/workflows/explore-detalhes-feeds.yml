@@ -1,0 +1,39 @@
+# .github/workflows/explore-detalhes-feeds.yml
+#
+# SÓ LEITURA: vê o que os ficheiros da Spartoo e da Esdemarca (Daisycon) dizem
+# sobre material, sola, fecho e ajuste. Não mexe no site nem na base de dados.
+# Corre à mão em "Run workflow" no separador Actions; o resultado aparece no
+# resumo da execução. Os endereços dos ficheiros vêm dos "secrets".
+name: Explorar detalhes Spartoo e Esdemarca (só leitura)
+
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: 'spartoo ou esdemarca'
+        required: true
+        default: spartoo
+
+jobs:
+  explorar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STORE: ${{ inputs.store }}
+      SPARTOO_FEED_URL: ${{ secrets.SPARTOO_FEED_URL }}
+      ESDEMARCA_FEED_URL: ${{ secrets.ESDEMARCA_FEED_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Explorar os detalhes
+        shell: bash
+        run: |
+          set -o pipefail
+          echo "## Detalhes nos ficheiros: $STORE" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/explore-detalhes-feeds.mjs 2>&1 | grep -v 'Ficheiro descarregado' | tee -a "$GITHUB_STEP_SUMMARY"
+          status=${PIPESTATUS[0]}
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
