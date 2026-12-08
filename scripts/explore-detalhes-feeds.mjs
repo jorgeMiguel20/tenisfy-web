@@ -10,7 +10,8 @@ import { execFileSync } from 'node:child_process'
 import { createReadStream, statSync } from 'node:fs'
 
 const STORE = process.env.STORE
-const FEED_URL = STORE === 'spartoo' ? process.env.SPARTOO_FEED_URL : STORE === 'esdemarca' ? process.env.ESDEMARCA_FEED_URL : null
+const TEXTOS = STORE === 'esdemarca-textos' // análise dos textos de descrição da Esdemarca (só ténis)
+const FEED_URL = STORE === 'spartoo' ? process.env.SPARTOO_FEED_URL : (STORE === 'esdemarca' || TEXTOS) ? process.env.ESDEMARCA_FEED_URL : null
 if (!FEED_URL) { console.error('Falta STORE (spartoo/esdemarca) ou o endereço do ficheiro'); process.exit(1) }
 const CATEGORIES = new Set((process.env.SHOP_CATEGORIES || (STORE === 'spartoo' ? 'Tênis' : 'Sapatos')).split(',').map((c) => c.trim().toLowerCase()))
 const FILE = '/tmp/feed-detalhes.dat'
@@ -66,6 +67,49 @@ const TOPICS = {
 }
 
 download()
+if (TEXTOS) {
+  const SNEAKER_TITLE = /t[eê]nis|sapatilh|sneaker|zapatilla|trainers?\b|running/i
+  const NOT_WANTED = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\b|flip.?flop|\bslides?\b|adilette|pantufa|slipper|havaiana|chancla|\bbotas?\b|botins?|botim|galocha|mocassim|mocassins|loafer/i
+  const articleId = (link, sku) => { let dl = ''; try { dl = new URL(link).searchParams.get('dl') || '' } catch {} return /-(\d{6,9})\.html/.exec(dl)?.[1] || /^(\d{6,9})/.exec(sku || '')?.[1] || null }
+  const seenA = new Set()
+  const tailKeys = {}, fecho = {}, matExt = {}, estilo = {}, solaPh = {}, ajustePh = {}
+  let n = 0, comFecho = 0, comMat = 0, comSola = 0, comAjuste = 0, comNada = 0
+  const ex = []
+  for await (const p of products()) {
+    if (!CATEGORIES.has(String(p.category || '').trim().toLowerCase())) continue
+    if (!SNEAKER_TITLE.test(p.title || '') || NOT_WANTED.test(p.title || '')) continue
+    const id = articleId(p.link, p.sku) || `${p.brand}|${p.title}`
+    if (seenA.has(id)) continue
+    seenA.add(id); n++
+    const d = String(p.description || '')
+    // parte final "Ref.: X, Material exterior: Y, Cor: Z, Fecho: W, Estilo: V"
+    const tail = d.includes('Ref.:') ? d.slice(d.lastIndexOf('Ref.:')) : ''
+    const kv = {}
+    for (const part of tail.split(/,\s*(?=[A-ZÀ-Ý][^,:]{1,30}:)/)) { const i = part.indexOf(':'); if (i > 0) kv[part.slice(0, i).trim()] = part.slice(i + 1).trim() }
+    for (const k of Object.keys(kv)) inc(tailKeys, k)
+    if (kv['Fecho']) { comFecho++; inc(fecho, kv['Fecho']) }
+    if (kv['Material exterior']) { comMat++; inc(matExt, kv['Material exterior']) }
+    if (kv['Estilo']) inc(estilo, kv['Estilo'])
+    const prose = tail ? d.slice(0, d.lastIndexOf('Ref.:')) : d
+    const ms = [...prose.matchAll(/\bsola\s+(?:exterior\s+|interior\s+)?(?:de|em|com|em forma de)?\s*([^.,;:]{3,50})/gi)]
+    if (ms.length) { comSola++; for (const m of ms.slice(0, 2)) inc(solaPh, clean(m[0].toLowerCase(), 60)) }
+    const as = [...prose.matchAll(/\b(ajuste|encaixe|forma|corte|largura)\s+([^.,;:]{3,40})/gi)]
+    if (as.length) { comAjuste++; for (const m of as.slice(0, 1)) inc(ajustePh, clean(m[0].toLowerCase(), 50)) }
+    if (!kv['Fecho'] && !kv['Material exterior'] && !ms.length) comNada++
+    if (ex.length < 5 && n % 700 === 3) ex.push(`${clean(p.brand, 20)} | ${clean(p.title, 70)}\n    ${clean(d, 700)}`)
+  }
+  const top = (o, k = 25) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, k).map(([v, c]) => `${clean(v, 50)} (${c})`).join(' | ')
+  console.log(`\nEsdemarca - ténis (sem chinelos/botas): ${n} artigos`)
+  console.log(`Com "Fecho:" explícito: ${comFecho} | com "Material exterior:" explícito: ${comMat} | com frase sobre a sola: ${comSola} | com frase sobre ajuste/forma: ${comAjuste} | sem nenhum destes: ${comNada}`)
+  console.log('\nCHAVES NO FIM DA DESCRIÇÃO: ' + top(tailKeys))
+  console.log('\nFecho: ' + top(fecho))
+  console.log('\nMaterial exterior: ' + top(matExt))
+  console.log('\nEstilo: ' + top(estilo))
+  console.log('\nFRASES SOBRE A SOLA (mais comuns): ' + top(solaPh, 40))
+  console.log('\nFRASES SOBRE AJUSTE/FORMA (mais comuns): ' + top(ajustePh, 30))
+  console.log('\nEXEMPLOS:'); for (const e of ex) console.log('--- ' + e)
+  process.exit(0)
+}
 const filled = {}, tags = {}, topicHits = {}, valueTops = {}
 const seen = new Set()
 const samples = []
