@@ -32,7 +32,7 @@ const bucketOf = (ts) => {
 // Ofertas em stock de ténis visíveis (paginação por id, mais estável que offset)
 const perStore = {}
 const perProduct = new Map() // product_id -> { newest: ms, bestStore }
-let lastId = 0, total = 0
+let lastId = '00000000-0000-0000-0000-000000000000', total = 0
 for (;;) {
   const rows = await sb(`product_offers?id=gt.${lastId}&in_stock=eq.true&discontinued_at=is.null&products.is_active=eq.true&select=id,product_id,store_id,last_checked_at,products!inner(is_active)&order=id&limit=1000`)
   if (!rows.length) break
