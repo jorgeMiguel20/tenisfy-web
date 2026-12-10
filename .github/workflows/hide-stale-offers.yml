@@ -1,0 +1,45 @@
+# .github/workflows/hide-stale-offers.yml
+#
+# Passa a "sem stock" as ofertas cujo preço não é confirmado há mais de N dias
+# e esconde os ténis importados que ficam sem nenhuma oferta fresca. Só corre à
+# mão. Por omissão é simulação (não grava nada); para gravar, ligar "apply".
+# Ver scripts/hide-stale-offers.mjs.
+name: Esconder ofertas velhas (preço não confirmado)
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'dias sem confirmação do preço'
+        required: false
+        default: '7'
+      apply:
+        description: 'gravar? (desligado = simulação, não grava nada)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  esconder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_URL: https://byuxqagyeideqeurplho.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      DAYS: ${{ inputs.days }}
+      APPLY: ${{ inputs.apply }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Esconder ofertas velhas
+        shell: bash
+        run: |
+          set -o pipefail
+          echo '## Esconder ofertas velhas' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/hide-stale-offers.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
