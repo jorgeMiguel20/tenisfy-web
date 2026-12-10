@@ -13,6 +13,11 @@ on:
         description: 'dias sem confirmação do preço'
         required: false
         default: '7'
+      include_curated:
+        description: 'incluir também os ténis curados à mão?'
+        required: false
+        default: false
+        type: boolean
       apply:
         description: 'gravar? (desligado = simulação, não grava nada)'
         required: false
@@ -28,6 +33,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       DAYS: ${{ inputs.days }}
       APPLY: ${{ inputs.apply }}
+      INCLUDE_CURATED: ${{ inputs.include_curated }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
