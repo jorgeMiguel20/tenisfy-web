@@ -8,11 +8,13 @@
 // Nada é apagado; se a loja voltar a confirmar o preço (feed ou verificação
 // diária), a oferta e o ténis voltam sozinhos.
 // Modo DRY (por omissão): só conta e lista. APPLY=true: grava.
-// Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DAYS (7), APPLY.
+// INCLUDE_CURATED=true: aplica a mesma regra também aos ténis curados à mão.
+// Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DAYS (7), APPLY, INCLUDE_CURATED.
 const SUPABASE_URL = process.env.SUPABASE_URL
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
 const APPLY = process.env.APPLY === 'true'
 const DAYS = Number(process.env.DAYS || 7)
+const INCLUDE_CURATED = process.env.INCLUDE_CURATED === 'true'
 if (!SUPABASE_URL || !SUPABASE_KEY) { console.error('Falta SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY'); process.exit(1) }
 if (!(DAYS >= 1)) { console.error('DAYS inválido'); process.exit(1) }
 const H = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' }
@@ -60,10 +62,13 @@ for (const [id, p] of byProduct) {
   const stale = p.offers.filter(isStale)
   if (!stale.length) continue
   const allStale = stale.length === p.offers.length
-  if (!p.source) { curatedAffected.push({ slug: p.slug, velhas: stale.length, total: p.offers.length, todas: allStale }); continue }
+  if (!p.source) {
+    curatedAffected.push({ slug: p.slug, velhas: stale.length, total: p.offers.length, todas: allStale })
+    if (!INCLUDE_CURATED) continue
+  }
   staleOffers.push(...stale)
   for (const o of stale) { const s = stores.get(o.store_id) || o.store_id; staleByStore[s] = (staleByStore[s] || 0) + 1 }
-  if (allStale) toHide.push({ id, slug: p.slug, source: p.source, loja: stores.get(p.offers[0].store_id) })
+  if (allStale) toHide.push({ id, slug: p.slug, source: p.source || 'curado', loja: stores.get(p.offers[0].store_id) })
 }
 
 console.log(`\nOfertas em stock de ténis visíveis: ${offers.length}, em ${byProduct.size} ténis`)
@@ -74,8 +79,11 @@ for (const p of toHide) hideBy[p.source] = (hideBy[p.source] || 0) + 1
 console.log(`\nTénis importados que ficam SEM nenhuma oferta fresca (a esconder): ${toHide.length}`)
 for (const [s, n] of Object.entries(hideBy).sort((a, b) => b[1] - a[1])) console.log(`  origem ${s.padEnd(14)} ${n}`)
 console.log(`  exemplos: ${toHide.slice(0, 15).map((p) => p.slug).join(', ')}`)
-console.log(`\nTénis curados à mão com ofertas velhas (NÃO tocados, rever à mão): ${curatedAffected.length}`)
+console.log(`\nTénis curados à mão com ofertas velhas (${INCLUDE_CURATED ? 'INCLUÍDOS' : 'NÃO tocados, rever à mão'}): ${curatedAffected.length}`)
 for (const c of curatedAffected) console.log(`  ${c.slug}: ${c.velhas} de ${c.total} ofertas velhas${c.todas ? ' (TODAS velhas)' : ''}`)
+
+const hiddenCurated = toHide.filter((p) => p.source === 'curado')
+if (hiddenCurated.length) console.log(`\nCurados escondidos (repor à mão quando o preço for confirmado): ${hiddenCurated.map((p) => p.slug).join(', ')}`)
 
 if (APPLY) {
   for (let i = 0; i < staleOffers.length; i += 150) {
