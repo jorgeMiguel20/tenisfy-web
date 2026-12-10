@@ -1,0 +1,39 @@
+# .github/workflows/details-model-fill.yml
+#
+# Preenche o fecho de modelos inteiros confirmados em páginas oficiais da marca
+# (lista dentro de scripts/details-model-fill.mjs). Só corre à mão. Por omissão
+# é simulação (não grava nada); para gravar, ligar "apply".
+name: Completar fecho por modelo (páginas oficiais)
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'gravar? (desligado = simulação, não grava nada)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  completar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://byuxqagyeideqeurplho.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      APPLY: ${{ inputs.apply }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Completar o fecho
+        shell: bash
+        run: |
+          set -o pipefail
+          echo '## Completar fecho por modelo' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/details-model-fill.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
