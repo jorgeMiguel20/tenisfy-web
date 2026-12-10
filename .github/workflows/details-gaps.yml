@@ -1,0 +1,32 @@
+# .github/workflows/details-gaps.yml
+#
+# SÓ LEITURA: lista os modelos com mais ténis visíveis sem material, sola ou
+# fecho, para decidir onde procurar os detalhes nas páginas oficiais das marcas.
+# Não altera nada. Corre à mão em "Run workflow" no separador Actions.
+name: Falhas nos detalhes (só leitura)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  contar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://byuxqagyeideqeurplho.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Listar as falhas
+        shell: bash
+        run: |
+          set -o pipefail
+          echo '## Falhas nos detalhes' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/details-gaps.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
