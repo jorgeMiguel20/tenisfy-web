@@ -38,8 +38,11 @@ for (const p of rows) {
   bySource[s] = (bySource[s] || 0) + 1
   const brand = p.brands?.name || '?'
   const key = `${brand}|${p.gender}|${String(p.model_name || '').trim().toLowerCase()}`
-  const g = groups.get(key) || { brand, gender: p.gender, model: p.model_name, n: 0, sources: {}, slugs: [] }
+  const g = groups.get(key) || { brand, gender: p.gender, model: p.model_name, n: 0, sources: {}, slugs: [], mat: 0, sole: 0, clo: 0 }
   g.n++
+  if (m.includes('material')) g.mat++
+  if (m.includes('sole_type')) g.sole++
+  if (m.includes('closure_type')) g.clo++
   g.sources[s] = (g.sources[s] || 0) + 1
   if (g.slugs.length < 2) g.slugs.push(p.slug)
   groups.set(key, g)
@@ -56,3 +59,8 @@ for (const g of list) brands[g.brand] = (brands[g.brand] || 0) + g.n
 console.log('\nPor marca (ténis com falta): ' + Object.entries(brands).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([b, n]) => `${b} ${n}`).join(' | '))
 console.log('\nTOP 60 MODELOS (ténis com falta | marca | género | modelo | origens | exemplo):')
 for (const g of list.slice(0, 60)) acc += g.n, console.log(`${String(g.n).padStart(4)} | ${g.brand} | ${g.gender} | ${g.model} | ${Object.entries(g.sources).map(([s, n]) => `${s}:${n}`).join(',')} | ${g.slugs[0]}`)
+
+// Lista completa em formato simples (para a folha de trabalho do Jorge): os 500
+// modelos com mais ténis em falta.
+console.log('\nLISTA (n | falta material | falta sola | falta fecho | marca | género | modelo | exemplo):')
+for (const g of list.slice(0, 500)) console.log(`L|${g.n}|${g.mat}|${g.sole}|${g.clo}|${g.brand}|${g.gender}|${g.model}|${g.slugs[0]}`)
