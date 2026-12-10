@@ -18,8 +18,8 @@
 //    recebe a oferta desta loja. Ténis novos ficam ESCONDIDOS até a foto estar
 //    tratada. O ficheiro não traz o nome do modelo (só um código interno), por
 //    isso tira-se do título, e a cor e o texto vêm em português do Brasil
-//    traduzido à máquina: passa-se para pt-PT. Nada é inventado: sem material
-//    no ficheiro, fica vazio.
+//    traduzido à máquina: passa-se para pt-PT. Nada é inventado: material,
+//    fecho e sola só se o ficheiro os disser de forma explícita (detailsOf).
 // 3. Tamanhos que deixaram de aparecer ficam "esgotados" (o ficheiro só traz
 //    o que está em stock). Portes: 5,99 € em tudo.
 // 4. Links de afiliado: AFFILIATE_LINKS "on" liga, "off" desliga, vazia não
@@ -328,6 +328,30 @@ export function shopUrl(link) {
     return null
   }
 }
+// Detalhes explícitos do ficheiro (mesmas regras de scripts/details-esdemarca.mjs;
+// nada é inventado): "Fecho:" e "Material exterior:" no fim da descrição e a
+// frase "sola de borracha" no texto. "Fecho: Nenhum" e o ajuste não se usam.
+const CLOSURE_MAP = { 'cordão': 'Atacadores', cordao: 'Atacadores', velcro: 'Fecho de velcro', 'zíper': 'Fecho de correr', ziper: 'Fecho de correr', fivela: 'Fivela' }
+const MATERIAL_MAP = {
+  'couro': 'Couro', 'sintético': 'Sintético', 'sintetico': 'Sintético', 'camurça': 'Camurça', 'camurca': 'Camurça', 'tecido': 'Têxtil', 'mesh': 'Malha',
+  'serraje': 'Serraje', 'nubuck': 'Nubuck', 'charão': 'Verniz', 'charao': 'Verniz', 'poliéster reciclado': 'Poliéster reciclado',
+  'nylon reciclado': 'Nylon reciclado', 'couro sintético': 'Couro sintético',
+}
+const SOLE_RUBBER = /\bsola\s+(?:exterior\s+)?de\s+borracha\b/i
+export function detailsOf(p) {
+  const d = String(p?.description || '')
+  const i = d.lastIndexOf('Ref.:')
+  const tail = i >= 0 ? d.slice(i) : ''
+  const prose = i >= 0 ? d.slice(0, i) : d
+  const kv = {}
+  for (const part of tail.split(/,\s*(?=[A-ZÀ-Ý][^,:]{1,30}:)/)) { const j = part.indexOf(':'); if (j > 0) kv[part.slice(0, j).trim()] = part.slice(j + 1).trim() }
+  return {
+    closure_type: CLOSURE_MAP[String(kv['Fecho'] || '').toLowerCase()] || null,
+    material: MATERIAL_MAP[String(kv['Material exterior'] || '').toLowerCase()] || null,
+    sole_type: SOLE_RUBBER.test(prose) ? 'Sola de borracha' : null,
+  }
+}
+
 export const articleId = (link, sku) => {
   let dl = ''
   try { dl = new URL(link).searchParams.get('dl') || '' } catch {}
@@ -591,7 +615,8 @@ async function main() {
       const pending = []
       for (const x of candidates) {
         const { c, p, brand, model, color, base } = x
-        const material = String(p.material_description || '').trim()
+        const det = detailsOf(p)
+        const material = String(p.material_description || '').trim() || det.material || ''
         newProducts.push({
           brand_id: brand.id,
           model_name: model,
@@ -605,8 +630,10 @@ async function main() {
           // sempre escondido ao criar: só fica visível depois de a foto estar tratada
           is_active: false,
           article_code: articleCode(p.title),
-          // só o que a loja diz de forma explícita (campo "material" do ficheiro); nada é inventado
+          // só o que a loja diz de forma explícita (material, fecho e sola; ver detailsOf); nada é inventado
           material: material || null,
+          closure_type: det.closure_type,
+          sole_type: det.sole_type,
           source: SOURCE,
           source_ref: c.g.id,
           created_at: now,
