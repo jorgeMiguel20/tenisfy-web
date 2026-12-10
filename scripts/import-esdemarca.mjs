@@ -122,7 +122,7 @@ async function sbInsertChunks(table, rows, { onConflict, ignore = false, returni
 // ------------------------------------------------------------------ Regras
 // Chinelos, sandálias, botas e mocassins: o Jorge não os quer (sandálias) ou
 // não são ténis. Além da categoria da loja, vê-se o nome.
-const NOT_WANTED_NAME = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\b|flip.?flop|\bslides?\b|adilette|pantufa|slipper|havaiana|chancla|\bbotas?\b|botins?|botim|galocha|mocassim|mocassins|loafer/i
+const NOT_WANTED_NAME = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\b|flip.?flop|\bslides?\b|adilette|pantufa|slipper|havaiana|chancla|\bbotas?\b|botins?|botim|galocha|mocassim|mocassins|loafer|sabrinas?|bailarinas?|ballerinas?|mary.?janes?|\bsalto\b|tamancos?|\bsocas?\b/i
 // artigos que passaram o filtro mas não são ténis: nunca ficam visíveis
 const NOT_SHOE_NAME = /terapia|compress[ãa]o|caneleira/i
 
