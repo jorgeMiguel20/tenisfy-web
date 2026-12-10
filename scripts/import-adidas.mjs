@@ -230,6 +230,9 @@ function mapGender(suitableFor, sizes) {
 // Categoria do Parjusto (filtro do catálogo), a partir da categoria da loja
 // e do desporto que a adidas indica (custom_2: "Lifestyle", "Futebol",
 // "Running", "Ginásio e Treino", "Montanhismo", ...).
+// Chinelos, sandálias e afins: nunca ficam visíveis no site.
+const NOT_WANTED_NAME = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\b|flip.?flop|\bslides?\b|adilette|adimule|adissage|pantufa|slipper|havaiana|chancla|\bsocas?\b/i
+
 function mapCategory(merchantCategory, sport, name) {
   const c = String(merchantCategory || '')
   const s = String(sport || '')
@@ -565,13 +568,17 @@ try {
   // e pelo menos um tamanho em stock (em qualquer loja); fica escondido o
   // que ficou sem stock nenhum.
   if (ACTIVATE_NEW && MODE !== 'test') {
-    const imported = await sbAll(`products?source=eq.${SOURCE}&select=id,is_active,image_url,product_offers(in_stock,discontinued_at)&order=id`)
+    const imported = await sbAll(`products?source=eq.${SOURCE}&select=id,is_active,image_url,model_name,category,product_offers(in_stock,discontinued_at)&order=id`)
     const toOn = []
     const toOff = []
     for (const p of imported) {
       const hasStock = (p.product_offers ?? []).some((o) => o.in_stock && !o.discontinued_at)
       const photoOk = String(p.image_url || '').includes('/product-photos/')
-      if (!p.is_active && hasStock && photoOk) toOn.push(p.id)
+      // Chinelos e sandálias não ficam visíveis (pedido do Jorge, 2026-12-10).
+      // A categoria "sandalias" da adidas inclui por engano alguns ténis
+      // (Campus 00s, adidas by Stella McCartney): esses não são bloqueados.
+      const naoQuer = (p.category === 'sandalias' && !/campus|stella/i.test(p.model_name || '')) || NOT_WANTED_NAME.test(p.model_name || '')
+      if (!p.is_active && hasStock && photoOk && !naoQuer) toOn.push(p.id)
       if (p.is_active && !hasStock) toOff.push(p.id)
     }
     for (const [ids, value] of [[toOn, true], [toOff, false]]) {

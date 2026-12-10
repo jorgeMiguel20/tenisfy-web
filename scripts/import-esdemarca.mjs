@@ -238,6 +238,7 @@ export function modelName(model, title, brandName, colorRaw) {
   // tudo em maiúsculas: passa a Título, mas deixa como estão as palavras com números
   if (n === n.toUpperCase() && /[A-ZÀ-Ý]{3,}/.test(n)) n = n.split(' ').map((w) => (/\d/.test(w) ? w : w.toLowerCase().replace(/(^|-)(\p{L})/gu, (m, x, y) => x + y.toUpperCase()))).join(' ')
   n = fixCaps(titleCaseIfAllLower(n)).trim()
+  n = n.replace(/\bWp\b/g, 'WP') // "Wp" (waterproof) escreve-se WP
   n = n.split(' ').map((w) => (/\d/.test(w) ? w : w.replace(/-(\p{Ll})/gu, (m, y) => '-' + y.toUpperCase()))).join(' ')
   n = n.split(' ').map((w, i) => (i > 0 && /^(de|do|da|em|com|e|para)$/i.test(w) ? w.toLowerCase() : w)).join(' ')
   return n ? n.charAt(0).toUpperCase() + n.slice(1) : 'Sapatilhas'
@@ -246,7 +247,10 @@ export function modelName(model, title, brandName, colorRaw) {
 // Marcas: o ficheiro traz "Reebok Sport", "Reebok Classic"... que o Parjusto
 // guarda como "Reebok".
 const brandOf = (name) => slugify(String(name).replace(/\s+(sport|classic|classics)$/i, ''))
+// Marcas que o ficheiro escreve com maiúsculas erradas.
+const BRAND_LABEL_FIX = { 'fred perry': 'Fred Perry', 'voile blanche': 'Voile Blanche' }
 const brandLabel = (name) => {
+  if (BRAND_LABEL_FIX[String(name).trim().toLowerCase()]) return BRAND_LABEL_FIX[String(name).trim().toLowerCase()]
   const n = String(name).replace(/\s+(sport|classic|classics)$/i, '').trim()
   // "Pepe jeans" -> "Pepe Jeans", "New balance" -> "New Balance"
   return shoutingToTitle(n.replace(/(^|[\s-])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase()))
