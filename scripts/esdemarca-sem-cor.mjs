@@ -4,6 +4,9 @@
 // o que o ficheiro da loja diz de cada um (título, cor, texto e campos finais),
 // para se ver se a cor, o material, o fecho e a sola vêm explícitos.
 // Não grava nada. Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ESDEMARCA_FEED_URL.
+import { execFileSync } from 'node:child_process'
+import { createReadStream, statSync } from 'node:fs'
+
 const SUPABASE_URL = process.env.SUPABASE_URL
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
 const FEED_URL = process.env.ESDEMARCA_FEED_URL
