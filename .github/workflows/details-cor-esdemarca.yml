@@ -1,0 +1,45 @@
+# .github/workflows/details-cor-esdemarca.yml
+#
+# Preenche a cor dos ténis da Esdemarca que estão sem cor, com a cor que o
+# ficheiro da loja diz de forma explícita. Só corre à mão. Por omissão é
+# simulação (não grava nada); para gravar, ligar "apply".
+# Ver scripts/details-cor-esdemarca.mjs.
+name: Completar cor da Esdemarca
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'gravar? (desligado = simulação, não grava nada)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  completar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://byuxqagyeideqeurplho.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      ESDEMARCA_FEED_URL: ${{ secrets.ESDEMARCA_FEED_URL }}
+      APPLY: ${{ inputs.apply }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependências
+        run: |
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund sharp@0.34.5
+      - name: Completar a cor
+        shell: bash
+        run: |
+          set -o pipefail
+          echo '## Completar cor da Esdemarca' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/details-cor-esdemarca.mjs 2>&1 | grep -v 'Ficheiro descarregado' | tee -a "$GITHUB_STEP_SUMMARY"
+          status=${PIPESTATUS[0]}
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
