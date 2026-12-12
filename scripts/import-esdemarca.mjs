@@ -124,6 +124,8 @@ async function sbInsertChunks(table, rows, { onConflict, ignore = false, returni
 // não são ténis. Além da categoria da loja, vê-se o nome.
 const NOT_WANTED_NAME = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\b|flip.?flop|\bslides?\b|adilette|pantufa|slipper|havaiana|chancla|\bbotas?\b|botins?|botim|galocha|mocassim|mocassins|loafer|sabrinas?|bailarinas?|ballerinas?|mary.?janes?|\bsalto\b|tamancos?|\bsocas?\b/i
 // artigos que passaram o filtro mas não são ténis: nunca ficam visíveis
+// (pedido do Jorge, 2026-12-12: a sabrina Carmela 162562 não pode estar no site)
+export const NEVER_SHOW_SLUGS = new Set(['carmela-162562-granate'])
 const NOT_SHOE_NAME = /terapia|compress[ãa]o|caneleira/i
 
 // Género do ficheiro (male / female / unisex). O ficheiro não tem crianças à
@@ -213,6 +215,12 @@ const COLOR_ONLY = /^(branc\w*|pret\w*|azul|azuis|marinho|navy|marrom|marrons|ca
 export function colorOf(p) {
   const direct = parseColor(p.color_primary)
   if (direct.color) return direct
+  // o ficheiro traz a cor no fim da descrição ("..., Estilo: Casual, Cor: Grená")
+  const tail = String(p.description || '')
+  for (const m of tail.slice(Math.max(0, tail.lastIndexOf('Ref.:'))).matchAll(/(?:^|,\s*)Cor:\s*([^,]+)/g)) {
+    const fromField = parseColor(m[1])
+    if (fromField.color) return fromField
+  }
   const w = titleParts(p.title).rest.split(' ').find((x) => COLOR_ONLY.test(x))
   return w ? parseColor(w.replace(/(a|as|os)$/i, 'o')) : direct
 }
@@ -733,14 +741,16 @@ async function main() {
     // tratada e pelo menos um tamanho em stock (em qualquer loja); fica
     // escondido o que ficou sem stock nenhum.
     if (ACTIVATE_NEW && MODE !== 'test') {
-      const imported = await sbAll(`products?source=eq.${SOURCE}&select=id,is_active,category,model_name,image_url,product_offers(in_stock,discontinued_at)&order=id`)
+      const imported = await sbAll(`products?source=eq.${SOURCE}&select=id,slug,is_active,category,model_name,image_url,product_offers(in_stock,discontinued_at)&order=id`)
       const toOn = []
       const toOff = []
       for (const p of imported) {
         const hasStock = (p.product_offers ?? []).some((o) => o.in_stock && !o.discontinued_at)
         const photoOk = String(p.image_url || '').includes('/product-photos/')
-        if (!p.is_active && hasStock && photoOk && !NOT_SHOE_NAME.test(p.model_name || '')) toOn.push(p.id)
-        if (p.is_active && !hasStock) toOff.push(p.id)
+        // nunca visíveis: nomes que não são ténis e artigos que o Jorge mandou tirar
+        const tirar = NEVER_SHOW_SLUGS.has(p.slug)
+        if (!p.is_active && hasStock && photoOk && !tirar && !NOT_WANTED_NAME.test(p.model_name || '') && !NOT_SHOE_NAME.test(p.model_name || '')) toOn.push(p.id)
+        if (p.is_active && (!hasStock || tirar)) toOff.push(p.id)
       }
       for (const [ids, value] of [[toOn, true], [toOff, false]]) {
         for (let i = 0; i < ids.length; i += 200) {
