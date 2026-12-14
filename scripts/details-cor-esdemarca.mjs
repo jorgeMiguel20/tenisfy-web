@@ -123,8 +123,18 @@ for await (const p of products()) {
   const d = String(p.description || '')
   const tail = d.slice(Math.max(0, d.lastIndexOf('Ref.:')))
   const crus = [...tail.matchAll(/(?:^|,\s*)Cor:\s*([^,]+)/g)].map((m) => m[1].trim())
-  let escolhida = null
-  for (const c of crus) { const r = parseColor(c); if (r.color) { escolhida = { raw: c, ...r }; break } }
+  // todas as cores que o ficheiro indica, como a loja as escreve ("Marrom" e "Bege" -> "Castanho / Bege").
+  // "Prata" e "Lilás" ficam com o nome que a loja usa; a cor de filtro é a mais próxima (Cinzento, Roxo).
+  const cores = []
+  const bases = []
+  for (const c of crus) {
+    let r
+    if (/^prata\b/i.test(c)) r = { color: 'Prata', base: ['Cinzento'] }
+    else if (/^lil[aá]s\b/i.test(c)) r = { color: 'Lilás', base: ['Roxo'] }
+    else r = parseColor(c)
+    if (r.color && !cores.includes(r.color)) { cores.push(r.color); for (const b of r.base) if (!bases.includes(b)) bases.push(b) }
+  }
+  const escolhida = cores.length ? { color: cores.join(' / '), base: bases } : null
   const ten = alvo.get(id)
   console.log(`${ten.slug}: ficheiro diz [${crus.join(' | ') || '(sem Cor:)'}] -> ${escolhida ? `"${escolhida.color}" (base: ${escolhida.base.join(',') || '-'})` : 'NADA (fica sem cor)'}`)
   if (escolhida) plan.push({ id: ten.id, slug: ten.slug, color: escolhida.color, base: escolhida.base })
