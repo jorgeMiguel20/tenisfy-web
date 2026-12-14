@@ -124,8 +124,11 @@ async function sbInsertChunks(table, rows, { onConflict, ignore = false, returni
 // não são ténis. Além da categoria da loja, vê-se o nome.
 const NOT_WANTED_NAME = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\b|flip.?flop|\bslides?\b|adilette|pantufa|slipper|havaiana|chancla|\bbotas?\b|botins?|botim|galocha|mocassim|mocassins|loafer|sabrinas?|bailarinas?|ballerinas?|mary.?janes?|\bsalto\b|tamancos?|\bsocas?\b/i
 // artigos que passaram o filtro mas não são ténis: nunca ficam visíveis
-// (pedido do Jorge, 2026-12-12: a sabrina Carmela 162562 não pode estar no site)
-export const NEVER_SHOW_SLUGS = new Set(['carmela-162562-granate'])
+// (pedido do Jorge, 2026-12-12: a sabrina Carmela 162562 não pode estar no site).
+// Por código do artigo (source_ref) e não pelo endereço, porque o endereço muda
+// quando a cor muda (carmela-162562-granate -> carmela-162562-granate-grena).
+// 3365270 = Carmela 162562 preto, 3365274 = Carmela 162562 grená (mesmo modelo, fivela).
+export const NEVER_SHOW_REFS = new Set(['3365270', '3365274'])
 const NOT_SHOE_NAME = /terapia|compress[ãa]o|caneleira/i
 
 // Género do ficheiro (male / female / unisex). O ficheiro não tem crianças à
@@ -741,14 +744,14 @@ async function main() {
     // tratada e pelo menos um tamanho em stock (em qualquer loja); fica
     // escondido o que ficou sem stock nenhum.
     if (ACTIVATE_NEW && MODE !== 'test') {
-      const imported = await sbAll(`products?source=eq.${SOURCE}&select=id,slug,is_active,category,model_name,image_url,product_offers(in_stock,discontinued_at)&order=id`)
+      const imported = await sbAll(`products?source=eq.${SOURCE}&select=id,slug,source_ref,is_active,category,model_name,image_url,product_offers(in_stock,discontinued_at)&order=id`)
       const toOn = []
       const toOff = []
       for (const p of imported) {
         const hasStock = (p.product_offers ?? []).some((o) => o.in_stock && !o.discontinued_at)
         const photoOk = String(p.image_url || '').includes('/product-photos/')
         // nunca visíveis: nomes que não são ténis e artigos que o Jorge mandou tirar
-        const tirar = NEVER_SHOW_SLUGS.has(p.slug)
+        const tirar = NEVER_SHOW_REFS.has(String(p.source_ref))
         if (!p.is_active && hasStock && photoOk && !tirar && !NOT_WANTED_NAME.test(p.model_name || '') && !NOT_SHOE_NAME.test(p.model_name || '')) toOn.push(p.id)
         if (p.is_active && (!hasStock || tirar)) toOff.push(p.id)
       }
