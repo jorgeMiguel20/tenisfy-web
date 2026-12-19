@@ -29,6 +29,17 @@ export function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
+// Nome mostrado de cada categoria nos filtros e nas etiquetas ativas. As
+// categorias guardam-se sem acentos (usam-se no endereço, ?categoria=...),
+// por isso as que levam acento precisam deste mapa ("tenis" -> "Ténis").
+const CATEGORY_LABELS: Record<string, string> = {
+  tenis: 'Ténis',
+}
+
+export function categoryLabel(value: string) {
+  return CATEGORY_LABELS[value] ?? capitalize(value)
+}
+
 export function toggleValue(list: string[], value: string) {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
 }
