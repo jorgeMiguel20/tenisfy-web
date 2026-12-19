@@ -18,6 +18,7 @@ import {
   buildBrandOptions,
   buildColorOptions,
   capitalize,
+  categoryLabel,
   priceBoundsFromProducts,
   toggleValue,
   type FilterOption,
@@ -826,7 +827,7 @@ export default function ProductGrid({
 
   const categoryOptions = useMemo(() => {
     const unique = Array.from(new Set(products.map((p) => p.category).filter(Boolean))) as string[]
-    return unique.sort().map((c) => ({ value: c, display: capitalize(c) }))
+    return unique.sort().map((c) => ({ value: c, display: categoryLabel(c) }))
   }, [products])
 
   const sizeOptions = useMemo(() => {
@@ -965,7 +966,7 @@ export default function ProductGrid({
     for (const category of selectedCategories) {
       chips.push({
         key: `category-${category}`,
-        label: capitalize(category),
+        label: categoryLabel(category),
         onRemove: () => setSelectedCategories((prev) => prev.filter((v) => v !== category)),
       })
     }

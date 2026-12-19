@@ -15,6 +15,7 @@ import {
   buildBrandOptions,
   buildColorOptions,
   capitalize,
+  categoryLabel,
   priceBoundsFromProducts,
   toggleValue,
   type FilterOption,
@@ -94,7 +95,7 @@ export default function PromoGrid({ items }: { items: PromoItem[] }) {
     () =>
       (Array.from(new Set(products.map((p) => p.category).filter(Boolean))) as string[])
         .sort()
-        .map((c) => ({ value: c, display: capitalize(c) })),
+        .map((c) => ({ value: c, display: categoryLabel(c) })),
     [products]
   )
   const sizeOptions = useMemo<FilterOption[]>(
@@ -114,7 +115,7 @@ export default function PromoGrid({ items }: { items: PromoItem[] }) {
       onRemove: () => setGenders((p) => p.filter((v) => v !== g)),
     })
   for (const c of categories)
-    chips.push({ key: `c-${c}`, label: capitalize(c), onRemove: () => setCategories((p) => p.filter((v) => v !== c)) })
+    chips.push({ key: `c-${c}`, label: categoryLabel(c), onRemove: () => setCategories((p) => p.filter((v) => v !== c)) })
   for (const s of sizes)
     chips.push({ key: `s-${s}`, label: `Tamanho ${s}`, onRemove: () => setSizes((p) => p.filter((v) => v !== s)) })
   for (const c of colors)

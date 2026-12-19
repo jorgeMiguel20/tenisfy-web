@@ -19,17 +19,24 @@ const NAV_LINKS: { label: string; value: GenderGroupValue }[] = [
 ]
 
 // Menu "Desporto": cada linha abre o catálogo já filtrado por uma categoria
-// (?categoria=..., lido pelo ProductGrid). "Todos os sapatos desportivos"
+// (?categoria=..., lido pelo ProductGrid). "Todos os desportos"
 // junta todas as categorias de desporto numa só lista.
+// (Lista de 10 desportos pedida pelo Jorge em 2026-12-19: só nomes de desportos,
+// como nos menus da Nike, adidas e Zalando - sem a palavra "sapatilhas".)
 const SPORT_LINKS: { label: string; categoria: string }[] = [
-  { label: 'Sapatilhas de corrida', categoria: 'running' },
-  { label: 'Sapatos de trail running', categoria: 'trail' },
-  { label: 'Sapatos de treino', categoria: 'treino' },
-  { label: 'Chuteiras de futebol', categoria: 'futebol' },
-  { label: 'Sapatos de caminhada', categoria: 'caminhada' },
-  { label: 'Sapatos indoor', categoria: 'indoor' },
+  { label: 'Futebol', categoria: 'futebol' },
+  { label: 'Corrida de estrada', categoria: 'running' },
+  { label: 'Treino e ginásio', categoria: 'treino' },
+  { label: 'Padel', categoria: 'padel' },
+  { label: 'Voleibol', categoria: 'voleibol' },
+  { label: 'Andebol', categoria: 'andebol' },
+  { label: 'Basquetebol', categoria: 'basquetebol' },
+  { label: 'Ténis', categoria: 'tenis' },
+  { label: 'Caminhada e trail', categoria: 'caminhada,trail' },
+  { label: 'Futsal e indoor', categoria: 'indoor' },
 ]
-const SPORT_ALL_HREF = '/catalogo?categoria=running,trail,treino,futebol,caminhada,indoor,desporto'
+const SPORT_ALL_HREF =
+  '/catalogo?categoria=running,trail,treino,futebol,caminhada,indoor,desporto,padel,tenis,voleibol,andebol,basquetebol'
 const sportHref = (categoria: string) => `/catalogo?categoria=${categoria}`
 
 // Links do menu no desktop (Marcas, Homem, Mulher, Crianças, Promoções).
@@ -152,7 +159,7 @@ function DesktopNav({ active }: { active: ActiveSection }) {
               prefetch={false}
               className="mt-2.5 block border-t border-[#17232B]/10 pt-3 text-sm font-medium text-[#17232B] underline hover:text-[#123F3A]"
             >
-              Todos os sapatos desportivos
+              Todos os desportos
             </Link>
           </div>
         </div>
@@ -262,7 +269,7 @@ function MobileNav({ active, onNavigate }: { active: ActiveSection; onNavigate: 
             onClick={onNavigate}
             className="py-2.5 text-sm font-medium text-[#17232B] underline transition-colors hover:text-[#123F3A]"
           >
-            Todos os sapatos desportivos
+            Todos os desportos
           </Link>
         </div>
       )}
