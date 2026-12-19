@@ -46,6 +46,7 @@
 // tabela import_runs.
 import { streamProducts } from './feed-stream.mjs'
 import { processAndUploadBest, uploadPhoto } from './feed-photos.mjs'
+import { sportCategory } from './sport-category.mjs'
 
 const SUPABASE_URL = process.env.SUPABASE_URL
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -157,6 +158,8 @@ export function isWantedSneaker(name, brand) {
 // Categoria do Parjusto (filtro do catálogo), só por palavras do nome.
 export function mapCategory(name) {
   const n = String(name || '').toLowerCase()
+  const sport = sportCategory(n)
+  if (sport) return sport
   if (/\btrail\b/.test(n)) return 'trail'
   if (/futsal|indoor|football|soccer|f[uú]tbol/.test(n)) return 'futebol'
   if (/running|runner|go run|\brun\b/.test(n)) return 'running'

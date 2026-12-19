@@ -32,6 +32,7 @@ import { execFileSync } from 'node:child_process'
 import { createReadStream, statSync } from 'node:fs'
 import { processAndUploadBest, uploadPhoto } from './feed-photos.mjs'
 import { slugify, translateColor, ean13 } from './import-directvolley.mjs'
+import { sportCategory } from './sport-category.mjs'
 
 const SUPABASE_URL = process.env.SUPABASE_URL
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -223,10 +224,11 @@ export function mapGender(g, sizes = []) {
   return 'unissexo'
 }
 
-// Todos os ténis da Esdemarca entram em "lifestyle" (loja de moda; o ficheiro
-// não separa corrida, trail, etc.).
-export function mapCategory() {
-  return 'lifestyle'
+// Os ténis da Esdemarca entram em "lifestyle" (loja de moda; o ficheiro não
+// separa corrida, trail, etc.), exceto os modelos de padel, ténis, voleibol,
+// andebol e basquetebol identificados pelo nome (sport-category.mjs).
+export function mapCategory(name) {
+  return sportCategory(name) || 'lifestyle'
 }
 
 // Tamanho europeu aceite pelo Parjusto: 16 a 59, com " 1/2", " 1/3", " 2/3"
@@ -550,7 +552,7 @@ async function main() {
       for (const g of groups.values()) {
         report.groups++
         const photos = [...g.first.images.filter((i) => i.size === 'large').map((i) => i.url), ...g.first.images.filter((i) => i.size !== 'large').map((i) => i.url)]
-        toCreateAll.push({ g, photos, gender: mapGender(g.first.gender_target, g.rows.map((r) => r.size)), category: mapCategory() })
+        toCreateAll.push({ g, photos, gender: mapGender(g.first.gender_target, g.rows.map((r) => r.size)), category: mapCategory(`${g.first.brand} ${g.first.model} ${g.first.title}`) })
       }
 
       if (MODE === 'dry') {

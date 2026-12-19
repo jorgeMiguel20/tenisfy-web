@@ -36,6 +36,7 @@
 // product-photos/_review/). Resumo de cada execução: tabela import_runs.
 import { processAndUpload } from './feed-photos.mjs'
 import { streamCsvRows } from './awin-csv.mjs'
+import { sportCategory } from './sport-category.mjs'
 
 const SUPABASE_URL = process.env.SUPABASE_URL
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -236,6 +237,8 @@ const NOT_WANTED_NAME = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\
 function mapCategory(merchantCategory, sport, name) {
   const c = String(merchantCategory || '')
   const s = String(sport || '')
+  const sportCat = sportCategory(name) || (/^Padel/i.test(s) ? 'padel' : null)
+  if (sportCat) return sportCat
   if (/Botas de Futebol/i.test(c) || /^Futebol/i.test(s)) return 'futebol'
   if (/Sandálias|chinelos/i.test(c)) return 'sandalias'
   if (/trail/i.test(s) || /terrex.*trail|trail/i.test(name)) return 'trail'
