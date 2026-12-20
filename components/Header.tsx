@@ -21,7 +21,7 @@ const NAV_LINKS: { label: string; value: GenderGroupValue }[] = [
 // Menu "Desporto": cada linha abre o catálogo já filtrado por uma categoria
 // (?categoria=..., lido pelo ProductGrid). "Todos os desportos"
 // junta todas as categorias de desporto numa só lista.
-// (Lista de 10 desportos pedida pelo Jorge em 2026-12-19: só nomes de desportos,
+// (Lista de desportos pedida pelo Jorge em 2026-12-19, sem "Futsal e indoor" desde 2026-12-20: só nomes de desportos,
 // como nos menus da Nike, adidas e Zalando - sem a palavra "sapatilhas".)
 const SPORT_LINKS: { label: string; categoria: string }[] = [
   { label: 'Futebol', categoria: 'futebol' },
