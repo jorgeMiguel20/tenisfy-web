@@ -106,6 +106,9 @@ const field = (p, name) => {
 const EXCLUDE = /Botas|Botins|Sandálias|Chinelos|Pantufas|Sabrinas|Socas|Saltos|Praia e Surf|Sapatos Clássicos|Mocassins|Alpercatas|Sapatos de vela|Sapatos baixos/i
 // Tipos de calçado no endereço da About You que não são ténis.
 const NOT_SNEAKER_URL = /aboutyou\.pt\/p\/[^/]+\/(botas|botins|bota-|sandalias|sandalia|chinelos|sapato-de-praia|sapatos-de-praia|sapato-de-agua|sapatos-de-agua|pantufas|sabrinas|mocassins|socas|alpercatas)/i
+// Chuteiras de futebol americano e râguebi (adidas Adizero Impact/Electric,
+// RS15): não são ténis e nunca ficam visíveis no site.
+const NOT_CLEAT_NAME = /adizero[ -](impact|electric)|americano|futebol-americano|\brs15\b/i
 // Calçado que é ténis.
 const SNEAKER = /Sapatilha|Sapatos de caminhada|Sapatos de fitness|Tipos de desporto > (Corrida|Outdoor|Fitness)/i
 
@@ -370,7 +373,7 @@ try {
     if (rows.length === 0) { report.skippedNoPrice++; continue }
     // O endereço da About You diz o tipo de calçado ("/botas-moab-3-...",
     // "/sapato-de-praia-..."): mais uma rede para não entrar o que não é ténis.
-    if (NOT_SNEAKER_URL.test(rows[0].url)) { inc(report, 'excludedByUrl'); continue }
+    if (NOT_SNEAKER_URL.test(rows[0].url) || NOT_CLEAT_NAME.test(rows[0].url)) { inc(report, 'excludedByUrl'); continue }
 
     let productId = importedByRef.get(g.id)?.id
     if (!productId) {
@@ -589,13 +592,13 @@ try {
   // tratada e pelo menos um tamanho em stock; fica escondido o que ficou
   // sem stock nenhum (volta a aparecer quando a loja voltar a ter).
   if (ACTIVATE_NEW && MODE !== 'test') {
-    const imported = await sbAll(`products?source=eq.${SOURCE}&select=id,is_active,image_url,product_offers(in_stock,discontinued_at)&order=id`)
+    const imported = await sbAll(`products?source=eq.${SOURCE}&select=id,is_active,image_url,model_name,product_offers(in_stock,discontinued_at)&order=id`)
     const toOn = []
     const toOff = []
     for (const p of imported) {
       const hasStock = (p.product_offers ?? []).some((o) => o.in_stock && !o.discontinued_at)
       const photoOk = String(p.image_url || '').includes('/product-photos/')
-      if (!p.is_active && hasStock && photoOk) toOn.push(p.id)
+      if (!p.is_active && hasStock && photoOk && !NOT_CLEAT_NAME.test(p.model_name || '')) toOn.push(p.id)
       if (p.is_active && !hasStock) toOff.push(p.id)
     }
     for (const [ids, value] of [[toOn, true], [toOff, false]]) {

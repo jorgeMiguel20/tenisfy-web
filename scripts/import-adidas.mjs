@@ -232,7 +232,7 @@ function mapGender(suitableFor, sizes) {
 // e do desporto que a adidas indica (custom_2: "Lifestyle", "Futebol",
 // "Running", "Ginásio e Treino", "Montanhismo", ...).
 // Chinelos, sandálias e afins: nunca ficam visíveis no site.
-const NOT_WANTED_NAME = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\b|flip.?flop|\bslides?\b|adilette|adimule|adissage|pantufa|slipper|havaiana|chancla|\bsocas?\b/i
+const NOT_WANTED_NAME = /chinelo|chinela|sand[áa]lia|sandal|claquette|\btongs?\b|flip.?flop|\bslides?\b|adilette|adimule|adissage|pantufa|slipper|havaiana|chancla|\bsocas?\b|adizero (impact|electric)|americano|\brs15\b/i
 
 function mapCategory(merchantCategory, sport, name) {
   const c = String(merchantCategory || '')
