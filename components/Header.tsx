@@ -33,10 +33,9 @@ const SPORT_LINKS: { label: string; categoria: string }[] = [
   { label: 'Basquetebol', categoria: 'basquetebol' },
   { label: 'Ténis', categoria: 'tenis' },
   { label: 'Caminhada e trail', categoria: 'caminhada,trail' },
-  { label: 'Futsal e indoor', categoria: 'indoor' },
 ]
 const SPORT_ALL_HREF =
-  '/catalogo?categoria=running,trail,treino,futebol,caminhada,indoor,desporto,padel,tenis,voleibol,andebol,basquetebol'
+  '/catalogo?categoria=running,trail,treino,futebol,caminhada,desporto,padel,tenis,voleibol,andebol,basquetebol'
 const sportHref = (categoria: string) => `/catalogo?categoria=${categoria}`
 
 // Links do menu no desktop (Marcas, Homem, Mulher, Crianças, Promoções).
