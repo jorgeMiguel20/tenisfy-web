@@ -51,10 +51,19 @@ export async function getCatalogGridPartFromCache(from: number, count: number): 
 
 // Número total de ténis no resumo (uma contagem simples, não lê as linhas).
 // A página /catalogo usa-o para mostrar o total sem ter de carregar tudo.
+//
+// Se a contagem exata falhar (ex.: depois de a base de dados estar parada, a
+// primeira leitura da tabela é lenta e pode passar o limite de 3 segundos),
+// tenta a contagem estimada, que não lê as linhas. Assim o catálogo não cai
+// no cálculo pesado (que também falharia) nem faz falhar a publicação do site.
 export async function getCatalogGridCount(): Promise<number | null> {
-  const { count, error } = await supabase
+  const exact = await supabase
     .from('catalog_grid_cache')
     .select('product_id', { count: 'exact', head: true })
-  if (error || count == null) return null
-  return count
+  if (!exact.error && exact.count != null) return exact.count
+  const planned = await supabase
+    .from('catalog_grid_cache')
+    .select('product_id', { count: 'planned', head: true })
+  if (!planned.error && planned.count != null && planned.count > 0) return planned.count
+  return null
 }
