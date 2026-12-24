@@ -75,18 +75,32 @@ function pickComparePair<T extends { category: string | null }>(group: T[]): T[]
 // tempo (ISR), sem precisar de um build novo sempre que os preços mudam.
 export const revalidate = 3600
 
+// A primeira leitura à base de dados depois de um tempo parada pode passar o
+// limite de 3 segundos (ela "acorda" devagar). Por isso tenta-se até 3 vezes,
+// com uma pausa curta entre tentativas - a segunda costuma já ser rápida.
+async function loadHomeProducts() {
+  let result = await getProductsWithPrice({ onlyCurated: true })
+  for (let attempt = 1; attempt < 3 && result.error; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000 * attempt))
+    result = await getProductsWithPrice({ onlyCurated: true })
+  }
+  return result
+}
+
 export default async function Home() {
   // onlyCurated: a homepage mostra só os ténis escolhidos à mão - os ténis
   // importados automaticamente das lojas afiliadas ficam no catálogo, para
   // a homepage ficar exatamente como estava (só muda com aprovação do Jorge).
-  const { products: productsWithPrice, error } = await getProductsWithPrice({ onlyCurated: true })
+  const { products: productsWithPrice, error } = await loadHomeProducts()
 
+  // Se mesmo assim falhar, NÃO se mostra uma página de erro: lança-se o erro.
+  // Assim a Next.js (ISR) mantém a última homepage boa e tenta outra vez no
+  // próximo pedido, em vez de guardar a mensagem de erro durante 1 hora (foi
+  // o que aconteceu a 24/12/2026). Num build novo, falhar o build também é
+  // melhor do que publicar uma homepage com erro - o site anterior continua
+  // no ar.
   if (error) {
-    return (
-      <main className="max-w-7xl mx-auto px-6 py-10">
-        <p className="text-red-600">Erro ao carregar produtos: {error}</p>
-      </main>
-    )
+    throw new Error(`Homepage: erro ao carregar produtos (${error})`)
   }
 
   // As 4 maiores descidas de preço reais (>=2 pontos de histórico e >=1€ de
